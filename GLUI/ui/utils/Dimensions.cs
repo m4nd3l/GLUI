@@ -3,7 +3,7 @@
 namespace GLUI.ui.utils;
 
 public class Dimensions {
-	public event Action? Changed;
+	public event Action? changed;
 	public Vector2D<float> size { get; private set; }
 	public Vector2D<float> percentageToParent {
 		get => percentageToParentReference;
@@ -11,16 +11,15 @@ public class Dimensions {
 			if (percentageToParentReference.Equals(value)) return;
 			percentageToParentReference = value;
 			calculateSize();
-			Changed?.Invoke();
+			changed?.Invoke();
 		}
 	}
 	public Vector2D<float> parent {
 		get => parentReference;
 		set {
 			if (parentReference.Equals(value)) return;
-			parentReference = value;
-			setLayoutParent(parentReference);
-			Changed?.Invoke();
+			setLayoutParent(value);
+			changed?.Invoke();
 		}
 	}
 	private Vector2D<float> percentageToParentReference;
@@ -37,6 +36,8 @@ public class Dimensions {
 	
 	public Vector2D<float> calculateSize() => size = parent * percentageToParent / new Vector2D<float>(100.0f);
 	
-	internal void setLayoutParent(Vector2D<float> newParent) { parent = newParent; calculateSize(); }
-	
+	internal void setLayoutParent(Vector2D<float> newParent) {
+		parentReference = newParent;
+		calculateSize();
+	}
 }

@@ -87,7 +87,7 @@ public class UI : IDisposable {
     public void Dispose() {
         if (disposed) return;
         disposed = true;
-        foreach (var frame in frames.ToArray()) frame.Dispose();
+        foreach (GLUIFrame frame in frames.ToArray()) frame.Dispose();
         frames.Clear();
         GC.SuppressFinalize(this);
     }

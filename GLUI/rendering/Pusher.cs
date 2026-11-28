@@ -10,6 +10,56 @@ public partial class GLUIRenderer {
 
     private enum ShapeType { RoundedRectangle = 0, Ellipse = 1, Ring = 2, Polygon = 3, Line = 4 }
     
+    public void drawImage(
+        float x, float y,
+        float width, float height,
+        Texture texture,
+        Color? color = null,
+        float rotationDegrees = 0f,
+        bool flipX = false,
+        bool flipY = false,
+        Vector4? uvRect = null) {
+
+        throwIfDisposed();
+        validateBounds(width, height);
+
+        if (width == 0f || height == 0f) return;
+
+        Vector2 size = new(width, height);
+        Vector2 center = new(x + width / 2f, y + height / 2f);
+
+        float radians = rotationDegrees * MathF.PI / 180f;
+
+        Matrix3x2 transform = Matrix3x2.CreateRotation(radians, center);
+
+        Vector2 topLeft = Vector2.Transform(new Vector2(x, y), transform);
+
+        Vector2 topRight = Vector2.Transform(new Vector2(x + width, y), transform);
+
+        Vector2 bottomRight = Vector2.Transform(new Vector2(x + width, y + height), transform);
+
+        Vector2 bottomLeft = Vector2.Transform(new Vector2(x, y + height), transform);
+
+        Vector4 uv = uvRect ?? fullUV;
+
+        if (flipX) (uv.X, uv.Z) = (uv.Z, uv.X);
+
+        if (flipY) (uv.Y, uv.W) = (uv.W, uv.Y);
+
+        int slot = resolveTextureSlot(texture);
+
+        emitQuad(
+            topLeft, topRight, bottomRight, bottomLeft,
+            size,
+            color ?? Color.white,
+            Color.transparent,
+            slot,
+            ShapeType.Polygon,
+            0f, 100f, 0f, true,
+            uv
+        );
+    }
+    
     public void drawQuad(
         float x = 200f, float y = 200f, float width = 100f, float height = 100f,
         Color? filler = null, Color? border = null, int textureSlot = -1,
@@ -191,14 +241,17 @@ public partial class GLUIRenderer {
         indices.Add(first + 2); indices.Add(first + 3); indices.Add(first);
     }
 
-    private void appendVertex(Vector2 p, Vector2 localUV, Vector4 uvRect, Vector2 size,
+    private void appendVertex(Vector2 position, Vector2 localUV, Vector4 uvRect, Vector2 size,
         Color fill, Color border, int slot, ShapeType type,
         float thickness, float progressOrLength, float radiusPercent, bool direction) {
 
         float textureU = uvRect.X + (uvRect.Z - uvRect.X) * localUV.X;
         float textureV = uvRect.Y + (uvRect.W - uvRect.Y) * localUV.Y;
 
-        vertices.Add(p.X); vertices.Add(p.Y);
+        Vector2 transformed = Vector2.Transform(position, transform);
+
+        vertices.Add(transformed.X);
+        vertices.Add(transformed.Y);
         vertices.Add(localUV.X); vertices.Add(localUV.Y);
         vertices.Add(textureU); vertices.Add(textureV);
         vertices.Add(size.X); vertices.Add(size.Y);

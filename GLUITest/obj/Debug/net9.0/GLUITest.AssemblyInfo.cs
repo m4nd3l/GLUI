@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("GLUITest")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f69f1851f21fc001ca711b3014aa75a8eee9ef0a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+72be102823588cf1c2de56f952728bae962a9bf6")]
 [assembly: System.Reflection.AssemblyProductAttribute("GLUITest")]
 [assembly: System.Reflection.AssemblyTitleAttribute("GLUITest")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

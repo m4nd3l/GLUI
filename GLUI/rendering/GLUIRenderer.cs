@@ -1,14 +1,20 @@
 ﻿using GLUI.rendering.opengl;
 using GLUI.rendering.opengl.attributes;
 using GLUI.rendering.opengl.uniforms;
+using GLUI.ui.images;
+using GLUI.ui.utils;
 using Silk.NET.Maths;
 using Silk.NET.OpenGL;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Texture = GLUI.rendering.opengl.Texture;
 
 namespace GLUI.rendering;
 
 public unsafe partial class GLUIRenderer : IDisposable {
+    public Matrix3x2 transform { get; set; }
+        = Matrix3x2.Identity;
+    
     private const int maxTextureSlots = 16;
     
     private const int vertexWords = 22;
@@ -19,6 +25,7 @@ public unsafe partial class GLUIRenderer : IDisposable {
     private EBO ebo { get; }
     private ShaderProgram shader { get; }
     private Matrix4X4<float>* projection { get; set; }
+    private TextureManager textureManager { get; }
 
     private List<float> vertices { get; } = [];
     private List<uint> indices { get; } = [];
@@ -52,6 +59,7 @@ public unsafe partial class GLUIRenderer : IDisposable {
             new IntAttribute(gl));  // 8: direction (1 forward, 0 reversed)
         vbo.unbind();
         vao.unbind();
+        
 
         if (vao.getVertexComponents() != vertexWords)
             throw new InvalidOperationException("Renderer vertex layout does not match its shader.");
@@ -59,11 +67,13 @@ public unsafe partial class GLUIRenderer : IDisposable {
         shader = new ShaderProgram(gl, "GLUI.resources.shaders.base.vert", "GLUI.resources.shaders.base.frag");
         projection = (Matrix4X4<float>*) NativeMemory.Alloc((nuint) sizeof(Matrix4X4<float>));
         *projection = Matrix4X4<float>.Identity;
+        
+        textureManager = new TextureManager(gl);
 
         shader.bind();
         shader.add(new Matrix4fUniform(gl, "uProjection", shader.shaderProgram, projection));
         for (int i = 0; i < maxTextureSlots; i++) {
-            Uniform1 uniform = new (gl, $"uTextures[{i}]", shader.shaderProgram, &i);
+            Uniform1 uniform = new (gl, $"uTextures[{i}]", shader.shaderProgram, i);
             shader.add(uniform);
             uniform.upload();
         }
@@ -74,11 +84,12 @@ public unsafe partial class GLUIRenderer : IDisposable {
 
     public void updateProjection(int width, int height) {
         if (projection is null || width <= 0 || height <= 0) return;
-        *projection = Matrix4X4.CreateOrthographic(width, height, -1f, 1f);
+        *projection = Matrix4X4.CreateOrthographicOffCenter(0f, width, height, 0f, -1f, 1f);
     }
     
     public void beginBatch() {
         throwIfDisposed();
+        transform = Matrix3x2.Identity;
         vertices.Clear();
         indices.Clear();
         textureGroups.Clear();
@@ -99,6 +110,9 @@ public unsafe partial class GLUIRenderer : IDisposable {
         vbo.unbind();
         vao.unbind();
     }
+    
+    internal Texture resolveTexture(TextureSource source)
+        => textureManager.get(source);
     
     public int registerTexture(Texture texture) {
         throwIfDisposed();
@@ -177,6 +191,7 @@ public unsafe partial class GLUIRenderer : IDisposable {
         vbo.Dispose();
         ebo.Dispose();
         shader.Dispose();
+        textureManager.Dispose();
 
         GC.SuppressFinalize(this);
     }

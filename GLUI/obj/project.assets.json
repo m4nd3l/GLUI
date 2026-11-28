@@ -189,15 +189,6 @@
           }
         }
       },
-      "StbImageSharp/2.30.16": {
-        "type": "package",
-        "compile": {
-          "lib/net8.0/StbImageSharp.dll": {}
-        },
-        "runtime": {
-          "lib/net8.0/StbImageSharp.dll": {}
-        }
-      },
       "System.Memory/4.6.3": {
         "type": "package",
         "compile": {
@@ -587,20 +578,6 @@
         "silkdotnet_v3.png"
       ]
     },
-    "StbImageSharp/2.30.16": {
-      "sha512": "qg1i+NHihXVKLKYacGKrauhSQIGL31eBWcTC4Vc7jnGmBFj87LkRuCdXB5aDZisWMRnB6x2mcfwYXQxMWEG/lw==",
-      "type": "package",
-      "path": "stbimagesharp/2.30.16",
-      "files": [
-        ".nupkg.metadata",
-        ".signature.p7s",
-        "lib/net471/StbImageSharp.dll",
-        "lib/net8.0/StbImageSharp.dll",
-        "lib/netstandard2.0/StbImageSharp.dll",
-        "stbimagesharp.2.30.16.nupkg.sha512",
-        "stbimagesharp.nuspec"
-      ]
-    },
     "System.Memory/4.6.3": {
       "sha512": "qdcDOgnFZY40+Q9876JUHnlHu7bosOHX8XISRoH94fwk6hgaeQGSgfZd8srWRZNt5bV9ZW2TljcegDNxsf+96A==",
       "type": "package",
@@ -696,8 +673,7 @@
     "net9.0": [
       "Silk.NET.Input >= 2.23.0",
       "Silk.NET.OpenGL >= 2.23.0",
-      "Silk.NET.Windowing >= 2.23.0",
-      "StbImageSharp >= 2.30.16"
+      "Silk.NET.Windowing >= 2.23.0"
     ]
   },
   "packageFolders": {
@@ -763,10 +739,6 @@
           "Silk.NET.Windowing": {
             "target": "Package",
             "version": "[2.23.0, )"
-          },
-          "StbImageSharp": {
-            "target": "Package",
-            "version": "[2.30.16, )"
           }
         },
         "imports": [

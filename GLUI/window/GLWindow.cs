@@ -6,6 +6,7 @@ using System.Numerics;
 using GLUI.input;
 using GLUI.rendering;
 using GLUI.ui;
+using GLUI.ui.components;
 using GLUI.ui.utils;
 using Texture = GLUI.rendering.opengl.Texture;
 
@@ -42,7 +43,7 @@ public class GLWindow : IDisposable {
 	private event Action<IMouse, Vector2>?              mouseMoveEvent;
 	private event Action<IMouse, ScrollWheel>?          scrollEvent;
 	
-	public GLWindow(String title = "VulkanUI Window", int width = 1920, int height = 1080, int positionX = 250, int positionY = 250, bool vSync = true, int fps = 60, bool showNow = true) 
+	public GLWindow(string title = "VulkanUI Window", int width = 1920, int height = 1080, int positionX = 250, int positionY = 250, bool vSync = true, int fps = 60, bool showNow = true) 
 		: this(WindowOptions.Default with { Title = title, Size = new Vector2D<int>(width, height), Position = new Vector2D<int>(positionX, positionY), VSync = vSync, FramesPerSecond = fps, IsVisible = showNow, API = OpenGLGraphicsAPI }) { }
 
 	public GLWindow(WindowOptions options) {
@@ -72,13 +73,13 @@ public class GLWindow : IDisposable {
 		
 		window.Update += inputMap.update;
 
-		foreach (var toAdd in input.Keyboards) {
+		foreach (IKeyboard toAdd in input.Keyboards) {
 			toAdd.KeyDown += (keyboard, key, keycode) => keyDownEvent?.Invoke(keyboard, key, keycode);
 			toAdd.KeyUp   += (keyboard, key, keycode) => keyUpEvent?.Invoke(keyboard, key, keycode);
 			toAdd.KeyChar += (keyboard, @char)        => keyCharEvent?.Invoke(keyboard, @char);
 		}
 
-		foreach (var toAdd in input.Mice) {
+		foreach (IMouse toAdd in input.Mice) {
 			toAdd.MouseDown   += (keyboard, key) => mouseDownEvent?.Invoke(keyboard, key);
 			toAdd.MouseUp     += (keyboard, key) => mouseUpEvent?.Invoke(keyboard, key);
 			toAdd.Click       += (mouse, button, position)         => clickEvent?.Invoke(mouse, button, position);
@@ -91,7 +92,10 @@ public class GLWindow : IDisposable {
 		renderer.updateProjection(window.Size.X, window.Size.Y);
 
 		ui = new UI(renderer);
+		ui.addFrame(new GLUIFrame());
 		ui.resize(window.Size.X, window.Size.Y);
+		
+		addUpdateEvent(ui.update);
 		
 		loadEvent?.Invoke();
 	}

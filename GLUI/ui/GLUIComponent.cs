@@ -3,19 +3,25 @@ using GLUI.rendering;
 using GLUI.ui.utils;
 using Silk.NET.Input;
 using Silk.NET.Maths;
+using System.Numerics;
+using Axis = GLUI.ui.utils.Axis;
 
 namespace GLUI.ui;
 
 public abstract class GLUIComponent : IDisposable {
     public IReadOnlyList<GLUIComponent> childrenList => children.AsReadOnly();
-    public List<GLUIComponent> children { get; } = [];
+    private List<GLUIComponent> children { get; } = [];
     public Dimensions dimensions {
         get => dimensionsReference;
         set {
-            if (dimensionsReference.Equals(value)) return;
-            dimensionsReference.Changed -= invalidateLayout;
+            ArgumentNullException.ThrowIfNull(value);
+
+            if (ReferenceEquals(dimensionsReference, value)) return;
+
+            dimensionsReference.changed -= invalidateLayout;
             dimensionsReference = value;
-            dimensionsReference.Changed += invalidateLayout;
+            dimensionsReference.changed += invalidateLayout;
+
             invalidateLayout();
         }
     }
@@ -32,10 +38,36 @@ public abstract class GLUIComponent : IDisposable {
         get => marginReference;
         set {
             if (marginReference.Equals(value)) return;
-            marginReference.Changed -= invalidateLayout;
+            marginReference.changed -= invalidateLayout;
             marginReference = value;
-            marginReference.Changed += invalidateLayout;
+            marginReference.changed += invalidateLayout;
             invalidateLayout();
+        }
+    }
+    public float rotation {
+        get => rotationReference;
+        set {
+            if (rotationReference == value) return;
+            rotationReference = value;
+            invalidateTransform();
+        }
+    }
+
+    public Vector2D<float> scale {
+        get => scaleReference;
+        set {
+            if (scaleReference == value) return;
+            scaleReference = value;
+            invalidateTransform();
+        }
+    }
+
+    public Vector2D<float> pivot {
+        get => pivotReference;
+        set {
+            if (pivotReference == value) return;
+            pivotReference = value;
+            invalidateTransform();
         }
     }
     public int zIndex {
@@ -46,6 +78,43 @@ public abstract class GLUIComponent : IDisposable {
             setDirty();
         }
     }
+    public Matrix3x2 localTransform {
+        get {
+            if (!localTransformDirty)
+                return cachedLocalTransform;
+
+            Vector2 size = dimensions.size.ToSystem();
+            Vector2 position = absolutePosition.ToSystem();
+
+            if (parent != null)
+                position -= parent.absolutePosition.ToSystem();
+
+            Vector2 origin = size * pivot.ToSystem();
+
+            cachedLocalTransform =
+                Matrix3x2.CreateTranslation(-origin) *
+                Matrix3x2.CreateScale(scale.ToSystem()) *
+                Matrix3x2.CreateRotation(rotation * MathF.PI / 180f) *
+                Matrix3x2.CreateTranslation(origin) *
+                Matrix3x2.CreateTranslation(position);
+
+            localTransformDirty = false;
+
+            return cachedLocalTransform;
+        }
+    }
+    public Matrix3x2 worldTransform {
+        get {
+            if (!worldTransformDirty)
+                return cachedWorldTransform;
+
+            cachedWorldTransform = parent == null ? localTransform : localTransform * parent.worldTransform;
+
+            worldTransformDirty = false;
+
+            return cachedWorldTransform;
+        }
+    }
     public bool disposed { get; private set; }
     internal GLUIComponent? parent { get; private set; }
     internal GLUIFrame? frame { get; private set; }
@@ -53,18 +122,35 @@ public abstract class GLUIComponent : IDisposable {
     private bool hoveredLast { get; set; }
     private bool pressedHere { get; set; }
     private bool wasDown { get; set; }
+    private bool localTransformDirty = true;
+    private bool worldTransformDirty = true;
+    private bool inverseTransformDirty = true;
+    private bool inverseTransformValid;
     private Dimensions dimensionsReference;
     private Alignment alignmentReference;
     private Margin marginReference;
+    private float rotationReference = 0f;
+    private Vector2D<float> scaleReference = Vector2D<float>.One;
+    private Vector2D<float> pivotReference = new(0.5f, 0.5f);
     private int z;
+    private Matrix3x2 cachedLocalTransform;
+    private Matrix3x2 cachedWorldTransform;
+    private Matrix3x2 cachedInverseTransform;
 
-    protected GLUIComponent(Dimensions? dimensions = null, Alignment? alignment = null, Margin? margin = null, int zIndex = 0, params GLUIComponent[] toAdd) {
-        this.dimensions = dimensions ?? new Dimensions();
-        this.alignment = alignment ?? Alignment.CENTER;
-        this.margin = margin ?? new Margin();
-        this.zIndex = zIndex;
-        this.dimensions.Changed += invalidateLayout;
-        this.margin.Changed += invalidateLayout;
+    protected GLUIComponent(
+        Dimensions? dimensions = null,
+        Alignment? alignment = null,
+        Margin? margin = null,
+        int zIndex = 0,
+        params GLUIComponent[] toAdd) {
+        dimensionsReference = dimensions ?? new Dimensions();
+        alignmentReference = alignment ?? Alignment.CENTER;
+        marginReference = margin ?? new Margin();
+        z = zIndex;
+
+        dimensionsReference.changed += invalidateLayout;
+        marginReference.changed += invalidateLayout;
+
         addComponent(toAdd);
     }
 
@@ -76,10 +162,27 @@ public abstract class GLUIComponent : IDisposable {
     protected virtual void onHoverExit(Vector2D<float> mousePosition) { }
     protected virtual void beforeUpdate(InputMap? input, double delta, bool alreadyCaptured) { }
     protected virtual void afterUpdate(InputMap? input, double delta, bool alreadyCaptured) { }
+    protected virtual void afterInitialization() { }
     protected virtual void disposeResources() { }
     
+    public void rotate(float degrees)
+        => rotation += degrees;
+
+    public void flip(Axis axis, bool flipped) {
+        float value = flipped ? -1f : 1f;
+
+        scale = axis switch {
+            Axis.X => new Vector2D<float>(MathF.Abs(scale.X) * value, scale.Y),
+            Axis.Y => new Vector2D<float>(scale.X, MathF.Abs(scale.Y) * value),
+            _ => scale
+        };
+    }
+    
     public void setDirty() => frame?.owner?.invalidate();
-    public void invalidateLayout() => frame?.owner?.invalidateLayout();
+    public void invalidateLayout() {
+        invalidateTransform();
+        frame?.owner?.invalidateLayout();
+    }
     
     public void resize(int width, int height, float parentX = 0, float parentY = 0)
         => resize(new Vector2D<float>(width, height), new Vector2D<float>(parentX, parentY));
@@ -93,6 +196,7 @@ public abstract class GLUIComponent : IDisposable {
             for (GLUIComponent? node = this; node != null; node = node.parent)
                 if (ReferenceEquals(node, child)) throw new InvalidOperationException("Circular component hierarchy.");
             child.parent = this;
+            child.invalidateTransform();
             child.attachFrame(frame);
             children.Add(child);
         }
@@ -101,23 +205,71 @@ public abstract class GLUIComponent : IDisposable {
     public void removeComponent(GLUIComponent child) {
         if (!children.Remove(child)) return;
         child.parent = null;
+        child.invalidateTransform();
         child.attachFrame(null);
         invalidateLayout();
     }
     
+    public Vector2 localToWorld(Vector2 position) 
+        => Vector2.Transform(position, worldTransform);
+    
+    public Vector2 worldToLocal(Vector2 position) {
+        if (!tryGetInverseTransform(out var inverse))
+            throw new InvalidOperationException(
+                "Transformation is not invertible."
+            );
+
+        return Vector2.Transform(position, inverse);
+    }
+    
+    public bool tryGetInverseTransform(out Matrix3x2 inverse) {
+        if (inverseTransformDirty) {
+            inverseTransformValid = Matrix3x2.Invert(
+                worldTransform,
+                out cachedInverseTransform
+            );
+
+            inverseTransformDirty = false;
+        }
+
+        inverse = cachedInverseTransform;
+        return inverseTransformValid;
+    }
+    
     public bool isHovered(InputMap? input) {
-        if (input == null) return false;
-        var mouse = input.getMousePosition();
+        if (input == null || disposed)
+            return false;
+
+        if (!tryGetInverseTransform(out var inverse))
+            return false;
+
+        Vector2 mouse = input.getMousePosition().ToSystem();
+
+        Vector2 localMouse = Vector2.Transform(
+            mouse,
+            inverse
+        );
+
         var size = dimensions.size;
-        return mouse.X >= absolutePosition.X && mouse.X < absolutePosition.X + size.X &&
-               mouse.Y >= absolutePosition.Y && mouse.Y < absolutePosition.Y + size.Y;
+
+        return localMouse.X >= 0f &&
+               localMouse.X < size.X &&
+               localMouse.Y >= 0f &&
+               localMouse.Y < size.Y;
     }
     
     public void render(GLUIRenderer renderer) {
         if (disposed) return;
-        push(renderer);
-        foreach (GLUIComponent child in children.OrderBy(component => component.zIndex).ToArray())
-            if (child.parent == this) child.render(renderer);
+
+        Matrix3x2 previous = renderer.transform;
+
+        try {
+            renderer.transform = worldTransform;
+            push(renderer);
+            foreach (GLUIComponent child in children.OrderBy(component => component.zIndex).ToArray()) 
+                if (child.parent == this) child.render(renderer);
+            
+        } finally { renderer.transform = previous; }
     }
     
     public void finish(GLUIRenderer renderer) {
@@ -166,18 +318,44 @@ public abstract class GLUIComponent : IDisposable {
 
     private void resize(Vector2D<float> parentSize, Vector2D<float> parentPosition) {
         dimensions.setLayoutParent(parentSize);
-        dimensions.calculateSize();
+
         var size = dimensions.size;
-        absolutePosition = calculatePosition(parentPosition, parentSize, size);
-        foreach (var child in children.ToArray()) child.resize(size, absolutePosition);
+
+        absolutePosition = calculatePosition(
+            parentPosition,
+            parentSize,
+            size
+        );
+
+        localTransformDirty = true;
+        worldTransformDirty = true;
+        inverseTransformDirty = true;
+
+        foreach (var child in children.ToArray())
+            child.resize(size, absolutePosition);
+
         setDirty();
+    }
+    
+    private void invalidateTransform() {
+        localTransformDirty = true;
+        invalidateWorldTransform();
+        setDirty();
+    }
+
+    private void invalidateWorldTransform() {
+        worldTransformDirty = true;
+        inverseTransformDirty = true;
+
+        foreach (GLUIComponent child in children)
+            child.invalidateWorldTransform();
     }
     
     public void Dispose() {
         if (disposed) return;
         disposed = true;
-        dimensions.Changed -= invalidateLayout;
-        margin.Changed -= invalidateLayout;
+        dimensions.changed -= invalidateLayout;
+        margin.changed -= invalidateLayout;
         if (parent != null) parent.removeComponent(this);
         else frame?.removeComponent(this);
         foreach (var child in children.ToArray()) child.Dispose();

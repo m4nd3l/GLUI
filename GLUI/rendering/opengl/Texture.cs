@@ -1,35 +1,11 @@
 ﻿using Silk.NET.OpenGL;
-using StbImageSharp;
 
 namespace GLUI.rendering.opengl;
 
 public unsafe class Texture : RenderObject {
-    public static readonly TexturePath GLUI_LOGO = new("textures.glui_logo.png");
-
     private uint texture { get; }
     public uint width { get; }
     public uint height { get; }
-    
-    public Texture(GL gl, TexturePath path) : base(gl) {
-        ArgumentNullException.ThrowIfNull(path);
-        var (success, error) = readFile(path.path, out byte[] bytes);
-        if (!success) throw new ArgumentException($"Texture resource '{path.path}' was not found: {error}", nameof(path));
-        StbImage.stbi_set_flip_vertically_on_load(1);
-        ImageResult image = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlueAlpha);
-        width = (uint) image.Width;
-        height = (uint) image.Height;
-        texture = gl.GenTexture();
-        uploadRGBA(image.Data);
-    }
-
-    public Texture(GL gl, string filePath) : base(gl) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
-        ImageResult image = ImageResult.FromMemory(File.ReadAllBytes(filePath), ColorComponents.RedGreenBlueAlpha);
-        width = (uint)image.Width;
-        height = (uint)image.Height;
-        texture = gl.GenTexture();
-        uploadRGBA(image.Data);
-    }
     
     public Texture(GL gl, uint width, uint height, byte[] rgba) : base(gl) {
         if (width == 0 || height == 0) throw new ArgumentOutOfRangeException(nameof(width));
@@ -50,10 +26,10 @@ public unsafe class Texture : RenderObject {
             gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba,
                 width, height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, pointer);
         }
-        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureMinFilter, (int)TextureMinFilter.Nearest);
-        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureMagFilter, (int)TextureMagFilter.Nearest);
-        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
-        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureMinFilter, (int) TextureMinFilter.Nearest);
+        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureMagFilter, (int) TextureMagFilter.Nearest);
+        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureWrapS, (int) TextureWrapMode.ClampToEdge);
+        gl.TexParameterI(GLEnum.Texture2D, GLEnum.TextureWrapT, (int) TextureWrapMode.ClampToEdge);
         unbind();
     }
     
@@ -78,14 +54,5 @@ public unsafe class Texture : RenderObject {
     public sealed override void disposeImplementation() {
         unbind();
         gl.DeleteTexture(texture);
-    }
-
-    public class TexturePath {
-        public string path { get; }
-        public TexturePath(string relativeResourcePath) {
-            path = relativeResourcePath.StartsWith("GLUI.resources.", StringComparison.Ordinal)
-                ? relativeResourcePath
-                : "GLUI.resources." + relativeResourcePath;
-        }
     }
 }

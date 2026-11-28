@@ -1,15 +1,13 @@
-﻿using System;
-
-namespace GLUI.ui.utils;
+﻿namespace GLUI.ui.utils;
 
 public class Margin {
-	public event Action? Changed;
+	public event Action? changed;
 	public float leftMargin {
 		get => leftMarginReference;
 		set {
 			if (leftMarginReference.Equals(value)) return;
 			leftMarginReference = value;
-			Changed?.Invoke();
+			changed?.Invoke();
 		}
 	}
 	public float topMargin {
@@ -17,7 +15,7 @@ public class Margin {
 		set {
 			if (topMarginReference.Equals(value)) return;
 			topMarginReference = value;
-			Changed?.Invoke();
+			changed?.Invoke();
 		}
 	}
 	private float leftMarginReference;

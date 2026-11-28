@@ -15,8 +15,25 @@ public class Alignment {
 	public static readonly Alignment BOTTOM_CENTER = new (0.5f, 1.0f);
 	public static readonly Alignment BOTTOM_RIGHT = new (1.0f, 1.0f);
 
-	private float xRatio { get; }
-	private float yRatio { get; }
+	public event Action? changed;
+	private float xRatio {
+		get => xRationReference;
+		set {
+			if (xRationReference.Equals(value)) return;
+			xRationReference = value;
+			changed?.Invoke();
+		}
+	}
+	private float yRatio {
+		get => yRationReference;
+		set {
+			if (yRationReference.Equals(value)) return;
+			yRationReference = value;
+			changed?.Invoke();
+		}
+	}
+	private float xRationReference;
+	private float yRationReference;
 
 	public Alignment(float xRatio, float yRatio) {
 		this.xRatio = xRatio;
